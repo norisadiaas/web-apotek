@@ -2,6 +2,13 @@
 session_start();
 include '../koneksi.php';
 
+// reset percakapan kalau user klik mulai baru
+if (isset($_GET['reset']) && $_GET['reset'] == '1') {
+    $_SESSION['id_konsultasi'] = null;
+    header("Location: konsultasi.php");
+    exit;
+}
+
 if (!isset($_SESSION['id_konsultasi'])) {
     $_SESSION['id_konsultasi'] = null;
 }
@@ -76,7 +83,8 @@ if ($_SESSION['id_konsultasi'] != null) {
         } elseif ($dataKonsultasi['status'] == 'selesai') {
             $status_info = "
                 <div class='alert alert-secondary status-alert'>
-                    Konsultasi telah selesai. Jika masih ada pertanyaan, silakan kirim pesan baru.
+                    Konsultasi telah selesai. Jika masih ada pertanyaan, silakan mulai konsultasi baru.<br><br>
+                    <a href='konsultasi.php?reset=1' class='btn btn-success btn-sm'>Mulai Konsultasi Baru</a>
                 </div>
             ";
         }

@@ -133,7 +133,7 @@ if (!$queryTerlaris) {
     <div class="ms-auto">
         <a href="index.php" class="btn btn-light btn-sm">Home</a>
         <a href="cekobat.php" class="btn btn-light btn-sm">Cek Obat</a>
-        <a href="chatbot.php" class="btn btn-light btn-sm">Chatbot</a>
+        <a href="chatbot.php" class="btn btn-light btn-sm">Sisehat</a>
     </div>
   </div>
 </nav>
@@ -191,29 +191,41 @@ if (!$queryTerlaris) {
 </div>
 
 <div class="container mt-4">
-    <div class="row text-center">
+    <div class="row text-center justify-content-center">
 
-        <div class="col-md-4 mb-3">
+        <!-- Cek Stok -->
+        <div class="col-md-5 mb-3">
             <div class="card p-3 shadow-sm">
-                <h4>Cek Stok Obat</h4>
-                <p>Lihat obat yang tersedia</p>
+                <h4>Stok Obat</h4>
+                <p>Cek ketersediaan obat</p>
                 <a href="cekobat.php" class="btn btn-success btn-sm">Cek Sekarang</a>
             </div>
         </div>
 
-        <div class="col-md-4 mb-3">
-            <div class="card p-3 shadow-sm">
-                <h4>Chatbot</h4>
-                <p>Konsultasi keluhan Anda</p>
-                <a href="chatbot.php" class="btn btn-success btn-sm">Mulai Chat</a>
-            </div>
-        </div>
-
-        <div class="col-md-4 mb-3">
+        <!-- Informasi -->
+        <div class="col-md-5 mb-3">
             <div class="card p-3 shadow-sm">
                 <h4>Informasi</h4>
                 <p>Informasi tentang Apotek</p>
                 <a href="informasiapotek.php" class="btn btn-success btn-sm">Lihat</a>
+            </div>
+        </div>
+
+        <!-- Chatbot -->
+        <div class="col-md-5 mb-3">
+            <div class="card p-3 shadow-sm">
+                <h4>Sisehat</h4>
+                <p>ChatBot konsultasi rekomendasi obat</p>
+                <a href="chatbot.php" class="btn btn-success btn-sm">Mulai Chat</a>
+            </div>
+        </div>
+
+        <!-- Tanya Resep -->
+        <div class="col-md-5 mb-3">
+            <div class="card p-3 shadow-sm">
+                <h4>Resep Dokter</h4>
+                <p>Cek ketersediaan obat resep oleh apoteker</p>
+                <a href="tanyaresep.php" class="btn btn-success btn-sm">Mulai Tanya</a>
             </div>
         </div>
 

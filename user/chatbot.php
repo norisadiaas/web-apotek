@@ -229,8 +229,9 @@ if (isset($_POST['kirim'])) {
 
 <div class="container chat-wrapper">
     <div class="chat-header">
-        <h3>Chatbot Konsultasi Obat</h3>
-        <p>Tulis keluhan Anda, lalu sistem akan menampilkan rekomendasi obat yang sesuai.</p>
+        <h3>SISEHAT</h3>
+        <h3>Chatbot Rekomendasi Obat</h3>
+        <p>Tulis keluhan Anda, Sisehat akan menampilkan rekomendasi obat.</p>
     </div>
 
     <div class="chat-box">
@@ -245,7 +246,7 @@ if (isset($_POST['kirim'])) {
             if (!empty($jawaban)) {
                 echo $jawaban;
             } else {
-                echo "<div class='bot-text'>Halo, saya siap membantu. Silakan tulis keluhan seperti <b>batuk</b>, <b>pilek</b>, <b>demam</b>, atau <b>sakit kepala</b>.</div>";
+                echo "<div class='bot-text'>Halo, sisehat siap membantu. Silakan tulis keluhan seperti <b>batuk</b>, <b>pilek</b>, <b>demam</b>, atau <b>sakit kepala</b>.</div>";
             }
             ?>
         </div>

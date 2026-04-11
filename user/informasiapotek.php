@@ -42,7 +42,7 @@
     <div class="ms-auto">
         <a href="index.php" class="btn btn-light btn-sm">Home</a>
         <a href="cekobat.php" class="btn btn-light btn-sm">Cek Obat</a>
-        <a href="chatbot.php" class="btn btn-light btn-sm">Chatbot</a>
+        <a href="chatbot.php" class="btn btn-light btn-sm">Sisehat</a>
     </div>
   </div>
 </nav>

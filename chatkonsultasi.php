@@ -12,110 +12,266 @@ if (!$koneksi) {
     die("Koneksi gagal!");
 }
 
-// Ambil daftar konsultasi dulu
-$daftar_konsultasi = mysqli_query($koneksi, "
-    SELECT *
-    FROM konsultasi
-    ORDER BY 
-        CASE status
-            WHEN 'menunggu' THEN 1
-            WHEN 'dibalas' THEN 2
-            WHEN 'selesai' THEN 3
-            ELSE 4
-        END,
-        created_at DESC
-");
-
-// Ambil id konsultasi yang dipilih
-$id_konsultasi = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-
-// Kalau belum ada id dipilih, ambil konsultasi pertama
-if ($id_konsultasi == 0 && $daftar_konsultasi && mysqli_num_rows($daftar_konsultasi) > 0) {
-    mysqli_data_seek($daftar_konsultasi, 0);
-    $first = mysqli_fetch_assoc($daftar_konsultasi);
-    $id_konsultasi = (int)$first['id_konsultasi'];
-    mysqli_data_seek($daftar_konsultasi, 0);
-}
-
-// Proses balas chat
-if (isset($_POST['kirim_balasan'])) {
-    $id_konsultasi_post = (int) $_POST['id_konsultasi'];
-    $pesan = trim($_POST['pesan']);
-
-    if ($id_konsultasi_post > 0 && $pesan != '') {
-        $pesan_db = mysqli_real_escape_string($koneksi, $pesan);
-
-        mysqli_query($koneksi, "
-            INSERT INTO konsultasi_pesan (id_konsultasi, pengirim, pesan)
-            VALUES ('$id_konsultasi_post', 'admin', '$pesan_db')
-        ");
-
-        mysqli_query($koneksi, "
-            UPDATE konsultasi
-            SET status = 'dibalas'
-            WHERE id_konsultasi = '$id_konsultasi_post'
-        ");
-
-        header("Location: chatkonsultasi.php?id=" . $id_konsultasi_post);
-        exit;
-    }
-}
-
-// Tandai selesai
-if (isset($_GET['selesai'])) {
-    $id_selesai = (int) $_GET['selesai'];
-
-    if ($id_selesai > 0) {
-        mysqli_query($koneksi, "
-            UPDATE konsultasi
-            SET status = 'selesai'
-            WHERE id_konsultasi = '$id_selesai'
-        ");
-    }
-
-    header("Location: chatkonsultasi.php?id=" . $id_selesai);
-    exit;
-}
-
-// Ambil detail konsultasi terpilih
-$data_konsultasi = null;
-$pesan_chat = [];
-
-if ($id_konsultasi > 0) {
-    $qKonsultasi = mysqli_query($koneksi, "
-        SELECT *
-        FROM konsultasi
-        WHERE id_konsultasi = '$id_konsultasi'
-        LIMIT 1
-    ");
-
-    if ($qKonsultasi && mysqli_num_rows($qKonsultasi) > 0) {
-        $data_konsultasi = mysqli_fetch_assoc($qKonsultasi);
-
-        $qPesan = mysqli_query($koneksi, "
-            SELECT *
-            FROM konsultasi_pesan
-            WHERE id_konsultasi = '$id_konsultasi'
-            ORDER BY waktu ASC, id_pesan ASC
-        ");
-
-        while ($row = mysqli_fetch_assoc($qPesan)) {
-            $pesan_chat[] = $row;
-        }
-    }
-}
+$mode = isset($_GET['mode']) ? $_GET['mode'] : 'chat';
+$lihat_arsip = isset($_GET['arsip_list']) && $_GET['arsip_list'] == '1';
 
 function badgeStatus($status) {
     if ($status == 'menunggu') {
         return "<span class='badge bg-warning text-dark'>Menunggu</span>";
-    } elseif ($status == 'dibalas') {
-        return "<span class='badge bg-success'>Dibalas</span>";
-    } else {
+    } elseif ($status == 'dibalas' || $status == 'diproses') {
+        return "<span class='badge bg-success'>Diproses</span>";
+    } elseif ($status == 'selesai') {
         return "<span class='badge bg-secondary'>Selesai</span>";
+    } else {
+        return "<span class='badge bg-dark'>Arsip</span>";
+    }
+}
+
+/* =========================
+   MODE CHAT KONSULTASI
+========================= */
+$data_konsultasi = null;
+$pesan_chat = [];
+$daftar_konsultasi = null;
+$id_konsultasi = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+
+if ($mode == 'chat') {
+
+    if (isset($_POST['kirim_balasan'])) {
+        $id_konsultasi_post = (int) $_POST['id_konsultasi'];
+        $pesan = trim($_POST['pesan']);
+
+        if ($id_konsultasi_post > 0 && $pesan != '') {
+            $pesan_db = mysqli_real_escape_string($koneksi, $pesan);
+
+            mysqli_query($koneksi, "
+                INSERT INTO konsultasi_pesan (id_konsultasi, pengirim, pesan)
+                VALUES ('$id_konsultasi_post', 'admin', '$pesan_db')
+            ");
+
+            mysqli_query($koneksi, "
+                UPDATE konsultasi
+                SET status = 'dibalas'
+                WHERE id_konsultasi = '$id_konsultasi_post'
+            ");
+
+            header("Location: chatkonsultasi.php?mode=chat&id=" . $id_konsultasi_post);
+            exit;
+        }
+    }
+
+    if (isset($_GET['selesai'])) {
+        $id_selesai = (int) $_GET['selesai'];
+
+        if ($id_selesai > 0) {
+            mysqli_query($koneksi, "
+                UPDATE konsultasi
+                SET status = 'selesai'
+                WHERE id_konsultasi = '$id_selesai'
+            ");
+        }
+
+        header("Location: chatkonsultasi.php?mode=chat&id=" . $id_selesai);
+        exit;
+    }
+
+    if (isset($_GET['arsip'])) {
+        $id_arsip = (int) $_GET['arsip'];
+
+        if ($id_arsip > 0) {
+            mysqli_query($koneksi, "
+                UPDATE konsultasi
+                SET status = 'arsip'
+                WHERE id_konsultasi = '$id_arsip'
+            ");
+        }
+
+        header("Location: chatkonsultasi.php?mode=chat");
+        exit;
+    }
+
+    if (isset($_GET['kembalikan'])) {
+        $id_kembalikan = (int) $_GET['kembalikan'];
+
+        if ($id_kembalikan > 0) {
+            mysqli_query($koneksi, "
+                UPDATE konsultasi
+                SET status = 'selesai'
+                WHERE id_konsultasi = '$id_kembalikan'
+            ");
+        }
+
+        header("Location: chatkonsultasi.php?mode=chat&arsip_list=1&id=" . $id_kembalikan);
+        exit;
+    }
+
+    if ($lihat_arsip) {
+        $query_daftar = "
+            SELECT *
+            FROM konsultasi
+            WHERE status = 'arsip'
+            ORDER BY created_at DESC
+        ";
+    } else {
+        $query_daftar = "
+            SELECT *
+            FROM konsultasi
+            WHERE status != 'arsip'
+            ORDER BY 
+                CASE status
+                    WHEN 'menunggu' THEN 1
+                    WHEN 'dibalas' THEN 2
+                    WHEN 'selesai' THEN 3
+                    ELSE 4
+                END,
+                created_at DESC
+        ";
+    }
+
+    $daftar_konsultasi = mysqli_query($koneksi, $query_daftar);
+
+    if ($id_konsultasi == 0 && $daftar_konsultasi && mysqli_num_rows($daftar_konsultasi) > 0) {
+        mysqli_data_seek($daftar_konsultasi, 0);
+        $first = mysqli_fetch_assoc($daftar_konsultasi);
+        $id_konsultasi = (int)$first['id_konsultasi'];
+        mysqli_data_seek($daftar_konsultasi, 0);
+    }
+
+    if ($id_konsultasi > 0) {
+        $qKonsultasi = mysqli_query($koneksi, "
+            SELECT *
+            FROM konsultasi
+            WHERE id_konsultasi = '$id_konsultasi'
+            LIMIT 1
+        ");
+
+        if ($qKonsultasi && mysqli_num_rows($qKonsultasi) > 0) {
+            $data_konsultasi = mysqli_fetch_assoc($qKonsultasi);
+
+            $qPesan = mysqli_query($koneksi, "
+                SELECT *
+                FROM konsultasi_pesan
+                WHERE id_konsultasi = '$id_konsultasi'
+                ORDER BY waktu ASC, id_pesan ASC
+            ");
+
+            while ($row = mysqli_fetch_assoc($qPesan)) {
+                $pesan_chat[] = $row;
+            }
+        }
+    }
+}
+
+/* =========================
+   MODE TANYA RESEP
+========================= */
+$data_resep = null;
+$daftar_resep = null;
+$id_resep = isset($_GET['id_resep']) ? (int)$_GET['id_resep'] : 0;
+
+if ($mode == 'resep') {
+
+    if (isset($_POST['kirim_balasan_resep'])) {
+        $id_resep_post = (int) $_POST['id_resep'];
+        $balasan = trim($_POST['balasan']);
+        $status_baru = trim($_POST['status']);
+
+        if ($id_resep_post > 0 && $balasan != '') {
+            $balasan_db = mysqli_real_escape_string($koneksi, $balasan);
+            $status_valid = ['menunggu', 'diproses', 'selesai', 'arsip'];
+
+            if (!in_array($status_baru, $status_valid)) {
+                $status_baru = 'diproses';
+            }
+
+            mysqli_query($koneksi, "
+                UPDATE resep
+                SET balasan = '$balasan_db',
+                    status = '$status_baru'
+                WHERE id_resep = '$id_resep_post'
+            ");
+
+            header("Location: chatkonsultasi.php?mode=resep&id_resep=" . $id_resep_post);
+            exit;
+        }
+    }
+
+    if (isset($_GET['arsip_resep'])) {
+        $id_arsip_resep = (int) $_GET['arsip_resep'];
+
+        if ($id_arsip_resep > 0) {
+            mysqli_query($koneksi, "
+                UPDATE resep
+                SET status = 'arsip'
+                WHERE id_resep = '$id_arsip_resep'
+            ");
+        }
+
+        header("Location: chatkonsultasi.php?mode=resep");
+        exit;
+    }
+
+    if (isset($_GET['kembalikan_resep'])) {
+        $id_kembalikan_resep = (int) $_GET['kembalikan_resep'];
+
+        if ($id_kembalikan_resep > 0) {
+            mysqli_query($koneksi, "
+                UPDATE resep
+                SET status = 'selesai'
+                WHERE id_resep = '$id_kembalikan_resep'
+            ");
+        }
+
+        header("Location: chatkonsultasi.php?mode=resep&arsip_list=1&id_resep=" . $id_kembalikan_resep);
+        exit;
+    }
+
+    if ($lihat_arsip) {
+        $query_resep = "
+            SELECT *
+            FROM resep
+            WHERE status = 'arsip'
+            ORDER BY created_at DESC
+        ";
+    } else {
+        $query_resep = "
+            SELECT *
+            FROM resep
+            WHERE status != 'arsip'
+            ORDER BY 
+                CASE status
+                    WHEN 'menunggu' THEN 1
+                    WHEN 'diproses' THEN 2
+                    WHEN 'selesai' THEN 3
+                    ELSE 4
+                END,
+                created_at DESC
+        ";
+    }
+
+    $daftar_resep = mysqli_query($koneksi, $query_resep);
+
+    if ($id_resep == 0 && $daftar_resep && mysqli_num_rows($daftar_resep) > 0) {
+        mysqli_data_seek($daftar_resep, 0);
+        $firstResep = mysqli_fetch_assoc($daftar_resep);
+        $id_resep = (int)$firstResep['id_resep'];
+        mysqli_data_seek($daftar_resep, 0);
+    }
+
+    if ($id_resep > 0) {
+        $qResep = mysqli_query($koneksi, "
+            SELECT *
+            FROM resep
+            WHERE id_resep = '$id_resep'
+            LIMIT 1
+        ");
+
+        if ($qResep && mysqli_num_rows($qResep) > 0) {
+            $data_resep = mysqli_fetch_assoc($qResep);
+        }
     }
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -232,6 +388,58 @@ function badgeStatus($status) {
             resize: none;
         }
 
+        .toolbar-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .mode-tabs {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .resep-img {
+            max-width: 320px;
+            width: 100%;
+            border-radius: 12px;
+            border: 1px solid #dee2e6;
+            background: #fff;
+            cursor: zoom-in;
+        }
+
+        .resep-info-box {
+            background: #ffffff;
+            border: 1px solid #dee2e6;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .modal-resep-body {
+            overflow: auto;
+            text-align: center;
+            background: #f8f9fa;
+        }
+
+        .zoom-wrapper {
+            overflow: auto;
+            max-height: 70vh;
+            padding: 10px;
+        }
+
+        .zoom-image {
+            max-width: 100%;
+            transform: scale(1);
+            transform-origin: center center;
+            transition: transform 0.2s ease;
+            cursor: grab;
+        }
+
         @media (max-width: 992px) {
             .chat-layout {
                 grid-template-columns: 1fr;
@@ -321,106 +529,254 @@ function badgeStatus($status) {
     <div id="layoutSidenav_content">
         <main class="container-fluid px-4">
             <h1 class="mt-4">Chat Konsultasi</h1>
-            <p class="text-muted mb-4">Kelola pertanyaan user dan balas langsung dari halaman ini.</p>
+            <p class="text-muted mb-4">Kelola chat konsultasi dan tanya resep dari halaman yang sama.</p>
 
-            <div class="chat-layout">
-                <div class="chat-list-card">
-                    <div class="chat-list-header">
-                        <strong>Daftar Konsultasi</strong>
-                    </div>
-                    <div class="chat-list-body">
-                        <?php if ($daftar_konsultasi && mysqli_num_rows($daftar_konsultasi) > 0) { ?>
-                            <?php while ($k = mysqli_fetch_assoc($daftar_konsultasi)) { ?>
-                                <a href="chatkonsultasi.php?id=<?= $k['id_konsultasi']; ?>" class="chat-item <?= ($id_konsultasi == $k['id_konsultasi']) ? 'active' : ''; ?>">
-                                    <div class="d-flex justify-content-between align-items-start gap-2">
-                                        <div>
-                                            <div class="chat-item-name"><?= htmlspecialchars($k['nama_user']); ?></div>
-                                            <div class="chat-item-meta">
-                                                ID: <?= $k['id_konsultasi']; ?><br>
-                                                <?= $k['created_at']; ?>
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <?= badgeStatus($k['status']); ?>
-                                        </div>
-                                    </div>
-                                </a>
-                            <?php } ?>
-                        <?php } else { ?>
-                            <div class="p-3 text-muted">Belum ada konsultasi masuk.</div>
-                        <?php } ?>
-                    </div>
+            <div class="toolbar-top">
+                <div class="mode-tabs">
+                    <a href="chatkonsultasi.php?mode=chat" class="btn <?= $mode == 'chat' ? 'btn-success' : 'btn-outline-success'; ?> btn-sm">Chat Konsultasi</a>
+                    <a href="chatkonsultasi.php?mode=resep" class="btn <?= $mode == 'resep' ? 'btn-success' : 'btn-outline-success'; ?> btn-sm">Tanya Resep</a>
                 </div>
 
-                <div class="chat-room-card">
-                    <?php if ($data_konsultasi) { ?>
-                        <div class="chat-room-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                            <div>
-                                <strong><?= htmlspecialchars($data_konsultasi['nama_user']); ?></strong><br>
-                                <small class="text-muted">
-                                    Konsultasi #<?= $data_konsultasi['id_konsultasi']; ?> • <?= $data_konsultasi['created_at']; ?>
-                                </small>
-                            </div>
-                            <div class="d-flex gap-2 align-items-center">
-                                <?= badgeStatus($data_konsultasi['status']); ?>
-                                <?php if ($data_konsultasi['status'] != 'selesai') { ?>
-                                    <a href="chatkonsultasi.php?selesai=<?= $data_konsultasi['id_konsultasi']; ?>" class="btn btn-secondary btn-sm">
-                                        Tandai Selesai
-                                    </a>
-                                <?php } ?>
-                            </div>
-                        </div>
-
-                        <div class="chat-room-body">
-                            <?php if (!empty($pesan_chat)) { ?>
-                                <?php foreach ($pesan_chat as $p) { ?>
-                                    <?php if ($p['pengirim'] == 'user') { ?>
-                                        <div class="bubble-user">
-                                            <strong>User</strong><br>
-                                            <?= nl2br(htmlspecialchars($p['pesan'])); ?>
-                                            <div class="chat-time"><?= $p['waktu']; ?></div>
-                                        </div>
-                                    <?php } else { ?>
-                                        <div class="bubble-admin">
-                                            <strong>Admin</strong><br>
-                                            <?= nl2br(htmlspecialchars($p['pesan'])); ?>
-                                            <div class="chat-time"><?= $p['waktu']; ?></div>
-                                        </div>
-                                    <?php } ?>
-                                <?php } ?>
-                            <?php } else { ?>
-                                <div class="text-muted">Belum ada pesan pada konsultasi ini.</div>
-                            <?php } ?>
-                        </div>
-
-                        <?php if ($data_konsultasi['status'] != 'selesai') { ?>
-                            <div class="chat-form">
-                                <form method="POST">
-                                    <input type="hidden" name="id_konsultasi" value="<?= $data_konsultasi['id_konsultasi']; ?>">
-                                    <div class="input-group">
-                                        <textarea name="pesan" class="form-control" rows="2" placeholder="Tulis balasan untuk user..." required></textarea>
-                                        <button type="submit" name="kirim_balasan" class="btn btn-success">
-                                            Kirim
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        <?php } else { ?>
-                            <div class="chat-form text-muted">
-                                Konsultasi ini sudah selesai.
-                            </div>
-                        <?php } ?>
-
+                <div>
+                    <?php if ($lihat_arsip) { ?>
+                        <a href="chatkonsultasi.php?mode=<?= $mode; ?>" class="btn btn-success btn-sm">Lihat Data Aktif</a>
                     <?php } else { ?>
-                        <div class="empty-chat">
-                            <div>
-                                <i class="fas fa-comments fa-2x mb-3"></i>
-                                <div>Pilih salah satu konsultasi di sebelah kiri untuk melihat percakapan.</div>
-                            </div>
-                        </div>
+                        <a href="chatkonsultasi.php?mode=<?= $mode; ?>&arsip_list=1" class="btn btn-outline-secondary btn-sm">Lihat Arsip</a>
                     <?php } ?>
                 </div>
             </div>
+
+            <?php if ($mode == 'chat') { ?>
+                <div class="chat-layout">
+                    <div class="chat-list-card">
+                        <div class="chat-list-header">
+                            <strong><?= $lihat_arsip ? 'Daftar Arsip Konsultasi' : 'Daftar Konsultasi Aktif'; ?></strong>
+                        </div>
+                        <div class="chat-list-body">
+                            <?php if ($daftar_konsultasi && mysqli_num_rows($daftar_konsultasi) > 0) { ?>
+                                <?php while ($k = mysqli_fetch_assoc($daftar_konsultasi)) { ?>
+                                    <a href="chatkonsultasi.php?mode=chat&<?= $lihat_arsip ? 'arsip_list=1&' : ''; ?>id=<?= $k['id_konsultasi']; ?>" class="chat-item <?= ($id_konsultasi == $k['id_konsultasi']) ? 'active' : ''; ?>">
+                                        <div class="d-flex justify-content-between align-items-start gap-2">
+                                            <div>
+                                                <div class="chat-item-name"><?= htmlspecialchars($k['nama_user']); ?></div>
+                                                <div class="chat-item-meta">
+                                                    ID: <?= $k['id_konsultasi']; ?><br>
+                                                    <?= $k['created_at']; ?>
+                                                </div>
+                                            </div>
+                                            <div><?= badgeStatus($k['status']); ?></div>
+                                        </div>
+                                    </a>
+                                <?php } ?>
+                            <?php } else { ?>
+                                <div class="p-3 text-muted"><?= $lihat_arsip ? 'Belum ada arsip konsultasi.' : 'Belum ada konsultasi masuk.'; ?></div>
+                            <?php } ?>
+                        </div>
+                    </div>
+
+                    <div class="chat-room-card">
+                        <?php if ($data_konsultasi) { ?>
+                            <div class="chat-room-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div>
+                                    <strong><?= htmlspecialchars($data_konsultasi['nama_user']); ?></strong><br>
+                                    <small class="text-muted">
+                                        Konsultasi #<?= $data_konsultasi['id_konsultasi']; ?> • <?= $data_konsultasi['created_at']; ?>
+                                    </small>
+                                </div>
+                                <div class="d-flex gap-2 align-items-center flex-wrap">
+                                    <?= badgeStatus($data_konsultasi['status']); ?>
+
+                                    <?php if (!$lihat_arsip && $data_konsultasi['status'] != 'selesai') { ?>
+                                        <a href="chatkonsultasi.php?mode=chat&selesai=<?= $data_konsultasi['id_konsultasi']; ?>" class="btn btn-secondary btn-sm">Tandai Selesai</a>
+                                    <?php } ?>
+
+                                    <?php if (!$lihat_arsip && $data_konsultasi['status'] == 'selesai') { ?>
+                                        <a href="chatkonsultasi.php?mode=chat&arsip=<?= $data_konsultasi['id_konsultasi']; ?>" class="btn btn-outline-dark btn-sm">Arsipkan</a>
+                                    <?php } ?>
+
+                                    <?php if ($lihat_arsip) { ?>
+                                        <a href="chatkonsultasi.php?mode=chat&kembalikan=<?= $data_konsultasi['id_konsultasi']; ?>" class="btn btn-outline-success btn-sm">Kembalikan</a>
+                                    <?php } ?>
+                                </div>
+                            </div>
+
+                            <div class="chat-room-body">
+                                <?php if (!empty($pesan_chat)) { ?>
+                                    <?php foreach ($pesan_chat as $p) { ?>
+                                        <?php if ($p['pengirim'] == 'user') { ?>
+                                            <div class="bubble-user">
+                                                <strong>User</strong><br>
+                                                <?= nl2br(htmlspecialchars($p['pesan'])); ?>
+                                                <div class="chat-time"><?= $p['waktu']; ?></div>
+                                            </div>
+                                        <?php } else { ?>
+                                            <div class="bubble-admin">
+                                                <strong>Admin</strong><br>
+                                                <?= nl2br(htmlspecialchars($p['pesan'])); ?>
+                                                <div class="chat-time"><?= $p['waktu']; ?></div>
+                                            </div>
+                                        <?php } ?>
+                                    <?php } ?>
+                                <?php } else { ?>
+                                    <div class="text-muted">Belum ada pesan pada konsultasi ini.</div>
+                                <?php } ?>
+                            </div>
+
+                            <?php if (!$lihat_arsip && $data_konsultasi['status'] != 'selesai') { ?>
+                                <div class="chat-form">
+                                    <form method="POST">
+                                        <input type="hidden" name="id_konsultasi" value="<?= $data_konsultasi['id_konsultasi']; ?>">
+                                        <div class="input-group">
+                                            <textarea name="pesan" class="form-control" rows="2" placeholder="Tulis balasan untuk user..." required></textarea>
+                                            <button type="submit" name="kirim_balasan" class="btn btn-success">Kirim</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            <?php } elseif ($lihat_arsip) { ?>
+                                <div class="chat-form text-muted">Chat ini berada di arsip.</div>
+                            <?php } else { ?>
+                                <div class="chat-form text-muted">Konsultasi ini sudah selesai.</div>
+                            <?php } ?>
+
+                        <?php } else { ?>
+                            <div class="empty-chat">
+                                <div>
+                                    <i class="fas fa-comments fa-2x mb-3"></i>
+                                    <div>Pilih salah satu konsultasi di sebelah kiri untuk melihat percakapan.</div>
+                                </div>
+                            </div>
+                        <?php } ?>
+                    </div>
+                </div>
+
+            <?php } else { ?>
+                <div class="chat-layout">
+                    <div class="chat-list-card">
+                        <div class="chat-list-header">
+                            <strong><?= $lihat_arsip ? 'Daftar Arsip Tanya Resep' : 'Daftar Tanya Resep Aktif'; ?></strong>
+                        </div>
+                        <div class="chat-list-body">
+                            <?php if ($daftar_resep && mysqli_num_rows($daftar_resep) > 0) { ?>
+                                <?php while ($r = mysqli_fetch_assoc($daftar_resep)) { ?>
+                                    <a href="chatkonsultasi.php?mode=resep&<?= $lihat_arsip ? 'arsip_list=1&' : ''; ?>id_resep=<?= $r['id_resep']; ?>" class="chat-item <?= ($id_resep == $r['id_resep']) ? 'active' : ''; ?>">
+                                        <div class="d-flex justify-content-between align-items-start gap-2">
+                                            <div>
+                                                <div class="chat-item-name"><?= htmlspecialchars($r['nama_user']); ?></div>
+                                                <div class="chat-item-meta">
+                                                    ID Resep: <?= $r['id_resep']; ?><br>
+                                                    <?= $r['created_at']; ?>
+                                                </div>
+                                            </div>
+                                            <div><?= badgeStatus($r['status']); ?></div>
+                                        </div>
+                                    </a>
+                                <?php } ?>
+                            <?php } else { ?>
+                                <div class="p-3 text-muted"><?= $lihat_arsip ? 'Belum ada arsip resep.' : 'Belum ada resep masuk.'; ?></div>
+                            <?php } ?>
+                        </div>
+                    </div>
+
+                    <div class="chat-room-card">
+                        <?php if ($data_resep) { ?>
+                            <div class="chat-room-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div>
+                                    <strong><?= htmlspecialchars($data_resep['nama_user']); ?></strong><br>
+                                    <small class="text-muted">
+                                        Resep #<?= $data_resep['id_resep']; ?> • <?= $data_resep['created_at']; ?>
+                                    </small>
+                                </div>
+                                <div class="d-flex gap-2 align-items-center flex-wrap">
+                                    <?= badgeStatus($data_resep['status']); ?>
+
+                                    <?php if (!$lihat_arsip && $data_resep['status'] == 'selesai') { ?>
+                                        <a href="chatkonsultasi.php?mode=resep&arsip_resep=<?= $data_resep['id_resep']; ?>" class="btn btn-outline-dark btn-sm">Arsipkan</a>
+                                    <?php } ?>
+
+                                    <?php if ($lihat_arsip) { ?>
+                                        <a href="chatkonsultasi.php?mode=resep&kembalikan_resep=<?= $data_resep['id_resep']; ?>" class="btn btn-outline-success btn-sm">Kembalikan</a>
+                                    <?php } ?>
+                                </div>
+                            </div>
+
+                            <div class="chat-room-body">
+                                <div class="resep-info-box">
+                                    <div class="mb-3">
+                                        <strong>Gambar Resep:</strong><br>
+                                    </div>
+
+                                    <?php if (!empty($data_resep['gambar'])) { ?>
+                                        <img 
+                                            src="uploads/<?= htmlspecialchars($data_resep['gambar']); ?>" 
+                                            alt="Resep Dokter" 
+                                            class="resep-img"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalResep">
+                                    <?php } else { ?>
+                                        <div class="text-muted">Gambar resep tidak tersedia.</div>
+                                    <?php } ?>
+                                </div>
+
+                                <div class="resep-info-box">
+                                    <strong>Keterangan User:</strong><br>
+                                    <?php
+                                    if (!empty($data_resep['keterangan'])) {
+                                        echo nl2br(htmlspecialchars($data_resep['keterangan']));
+                                    } else {
+                                        echo "<span class='text-muted'>Tidak ada keterangan tambahan.</span>";
+                                    }
+                                    ?>
+                                </div>
+
+                                <div class="resep-info-box">
+                                    <strong>Balasan Apoteker:</strong><br>
+                                    <?php
+                                    if (!empty($data_resep['balasan'])) {
+                                        echo nl2br(htmlspecialchars($data_resep['balasan']));
+                                    } else {
+                                        echo "<span class='text-muted'>Belum ada balasan.</span>";
+                                    }
+                                    ?>
+                                </div>
+                            </div>
+
+                            <?php if (!$lihat_arsip) { ?>
+                                <div class="chat-form">
+                                    <form method="POST">
+                                        <input type="hidden" name="id_resep" value="<?= $data_resep['id_resep']; ?>">
+
+                                        <div class="mb-3">
+                                            <label class="form-label">Balasan Apoteker</label>
+                                            <textarea name="balasan" class="form-control" rows="4" placeholder="Tulis balasan untuk resep ini..." required><?= !empty($data_resep['balasan']) ? htmlspecialchars($data_resep['balasan']) : ''; ?></textarea>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label class="form-label">Status</label>
+                                            <select name="status" class="form-select" required>
+                                                <option value="diproses" <?= $data_resep['status'] == 'diproses' ? 'selected' : ''; ?>>Diproses</option>
+                                                <option value="selesai" <?= $data_resep['status'] == 'selesai' ? 'selected' : ''; ?>>Selesai</option>
+                                                <option value="menunggu" <?= $data_resep['status'] == 'menunggu' ? 'selected' : ''; ?>>Menunggu</option>
+                                            </select>
+                                        </div>
+
+                                        <button type="submit" name="kirim_balasan_resep" class="btn btn-success">Simpan Balasan</button>
+                                    </form>
+                                </div>
+                            <?php } else { ?>
+                                <div class="chat-form text-muted">Data resep ini berada di arsip.</div>
+                            <?php } ?>
+
+                        <?php } else { ?>
+                            <div class="empty-chat">
+                                <div>
+                                    <i class="fas fa-file-medical fa-2x mb-3"></i>
+                                    <div>Pilih salah satu resep di sebelah kiri untuk melihat detail.</div>
+                                </div>
+                            </div>
+                        <?php } ?>
+                    </div>
+                </div>
+            <?php } ?>
         </main>
 
         <footer class="py-4 bg-light mt-auto">
@@ -433,7 +789,73 @@ function badgeStatus($status) {
     </div>
 </div>
 
+<?php if ($mode == 'resep' && $data_resep && !empty($data_resep['gambar'])) { ?>
+<div class="modal fade" id="modalResep" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+            Gambar Resep - <?= htmlspecialchars($data_resep['nama_user']); ?>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body modal-resep-body">
+        <div class="mb-3">
+            <button type="button" class="btn btn-success btn-sm" onclick="zoomIn()">+</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="zoomOut()">-</button>
+            <button type="button" class="btn btn-dark btn-sm" onclick="resetZoom()">Reset</button>
+        </div>
+
+        <div class="zoom-wrapper">
+            <img 
+                id="gambarZoom"
+                src="uploads/<?= htmlspecialchars($data_resep['gambar']); ?>" 
+                alt="Resep Dokter"
+                class="zoom-image"
+            >
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<?php } ?>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="js/scripts.js"></script>
+
+<script>
+let zoomLevel = 1;
+
+function zoomIn() {
+    const img = document.getElementById('gambarZoom');
+    if (!img) return;
+    zoomLevel += 0.2;
+    img.style.transform = "scale(" + zoomLevel + ")";
+}
+
+function zoomOut() {
+    const img = document.getElementById('gambarZoom');
+    if (!img) return;
+    if (zoomLevel > 0.4) {
+        zoomLevel -= 0.2;
+        img.style.transform = "scale(" + zoomLevel + ")";
+    }
+}
+
+function resetZoom() {
+    const img = document.getElementById('gambarZoom');
+    if (!img) return;
+    zoomLevel = 1;
+    img.style.transform = "scale(1)";
+}
+
+const modalResep = document.getElementById('modalResep');
+if (modalResep) {
+    modalResep.addEventListener('hidden.bs.modal', function () {
+        resetZoom();
+    });
+}
+</script>
+
 </body>
 </html>
