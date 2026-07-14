@@ -103,6 +103,10 @@ $data = mysqli_query($koneksi, "SELECT * FROM stock WHERE stock = 0");
                         <div class="sb-nav-link-icon"><i class="fas fa-user"></i></div>
                         Kelola User
                     </a>
+                    <a class="nav-link active" href="admin_informasiapotek.php" style="color: #212529;">
+                        <div class="sb-nav-link-icon"><i class="fas fa-info-circle"></i></div>
+                        Kelola Informasi
+                    </a>
                     <a class="nav-link active" href="chatkonsultasi.php" style="color: #212529;">
                         <div class="sb-nav-link-icon"><i class="fas fa-comments"></i></div>
                         Chat Konsultasi

@@ -19,7 +19,7 @@ function badgeStatus($status) {
     if ($status == 'menunggu') {
         return "<span class='badge bg-warning text-dark'>Menunggu</span>";
     } elseif ($status == 'dibalas' || $status == 'diproses') {
-        return "<span class='badge bg-success'>Diproses</span>";
+        return "<span class='badge bg-success'>Dibalas</span>";
     } elseif ($status == 'selesai') {
         return "<span class='badge bg-secondary'>Selesai</span>";
     } else {
@@ -27,14 +27,19 @@ function badgeStatus($status) {
     }
 }
 
-/* =========================
-   MODE CHAT KONSULTASI
-========================= */
 $data_konsultasi = null;
 $pesan_chat = [];
 $daftar_konsultasi = null;
 $id_konsultasi = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
+$data_resep = null;
+$daftar_resep = null;
+$pesan_resep = [];
+$id_resep = isset($_GET['id_resep']) ? (int)$_GET['id_resep'] : 0;
+
+/* =========================
+   MODE CHAT KONSULTASI
+========================= */
 if ($mode == 'chat') {
 
     if (isset($_POST['kirim_balasan'])) {
@@ -165,46 +170,83 @@ if ($mode == 'chat') {
 /* =========================
    MODE TANYA RESEP
 ========================= */
-$data_resep = null;
-$daftar_resep = null;
-$id_resep = isset($_GET['id_resep']) ? (int)$_GET['id_resep'] : 0;
-
 if ($mode == 'resep') {
 
     if (isset($_POST['kirim_balasan_resep'])) {
         $id_resep_post = (int) $_POST['id_resep'];
         $balasan = trim($_POST['balasan']);
-        $status_baru = trim($_POST['status']);
 
         if ($id_resep_post > 0 && $balasan != '') {
             $balasan_db = mysqli_real_escape_string($koneksi, $balasan);
-            $status_valid = ['menunggu', 'diproses', 'selesai', 'arsip'];
 
-            if (!in_array($status_baru, $status_valid)) {
-                $status_baru = 'diproses';
-            }
-
-            mysqli_query($koneksi, "
-                UPDATE resep
-                SET balasan = '$balasan_db',
-                    status = '$status_baru'
+            $qDataResep = mysqli_query($koneksi, "
+                SELECT nama_user 
+                FROM resep 
                 WHERE id_resep = '$id_resep_post'
+                LIMIT 1
             ");
+
+            $dResep = mysqli_fetch_assoc($qDataResep);
+
+            if ($dResep) {
+                $nama_user_db = mysqli_real_escape_string($koneksi, $dResep['nama_user']);
+
+                mysqli_query($koneksi, "
+                    INSERT INTO resep (nama_user, gambar, keterangan, status, balasan)
+                    VALUES ('$nama_user_db', '', '', 'diproses', '$balasan_db')
+                ");
+
+                mysqli_query($koneksi, "
+                    UPDATE resep
+                    SET status = 'diproses'
+                    WHERE nama_user = '$nama_user_db'
+                    AND status != 'arsip'
+                    AND status != 'selesai'
+                ");
+            }
 
             header("Location: chatkonsultasi.php?mode=resep&id_resep=" . $id_resep_post);
             exit;
         }
     }
 
+    if (isset($_GET['selesai_resep'])) {
+        $id_selesai_resep = (int) $_GET['selesai_resep'];
+
+        if ($id_selesai_resep > 0) {
+            $qNama = mysqli_query($koneksi, "SELECT nama_user FROM resep WHERE id_resep='$id_selesai_resep' LIMIT 1");
+            $dNama = mysqli_fetch_assoc($qNama);
+
+            if ($dNama) {
+                $nama_user_resep = mysqli_real_escape_string($koneksi, $dNama['nama_user']);
+                mysqli_query($koneksi, "
+                    UPDATE resep
+                    SET status = 'selesai'
+                    WHERE nama_user = '$nama_user_resep'
+                    AND status != 'arsip'
+                ");
+            }
+        }
+
+        header("Location: chatkonsultasi.php?mode=resep&id_resep=" . $id_selesai_resep);
+        exit;
+    }
+
     if (isset($_GET['arsip_resep'])) {
         $id_arsip_resep = (int) $_GET['arsip_resep'];
 
         if ($id_arsip_resep > 0) {
-            mysqli_query($koneksi, "
-                UPDATE resep
-                SET status = 'arsip'
-                WHERE id_resep = '$id_arsip_resep'
-            ");
+            $qNama = mysqli_query($koneksi, "SELECT nama_user FROM resep WHERE id_resep='$id_arsip_resep' LIMIT 1");
+            $dNama = mysqli_fetch_assoc($qNama);
+
+            if ($dNama) {
+                $nama_user_resep = mysqli_real_escape_string($koneksi, $dNama['nama_user']);
+                mysqli_query($koneksi, "
+                    UPDATE resep
+                    SET status = 'arsip'
+                    WHERE nama_user = '$nama_user_resep'
+                ");
+            }
         }
 
         header("Location: chatkonsultasi.php?mode=resep");
@@ -215,11 +257,17 @@ if ($mode == 'resep') {
         $id_kembalikan_resep = (int) $_GET['kembalikan_resep'];
 
         if ($id_kembalikan_resep > 0) {
-            mysqli_query($koneksi, "
-                UPDATE resep
-                SET status = 'selesai'
-                WHERE id_resep = '$id_kembalikan_resep'
-            ");
+            $qNama = mysqli_query($koneksi, "SELECT nama_user FROM resep WHERE id_resep='$id_kembalikan_resep' LIMIT 1");
+            $dNama = mysqli_fetch_assoc($qNama);
+
+            if ($dNama) {
+                $nama_user_resep = mysqli_real_escape_string($koneksi, $dNama['nama_user']);
+                mysqli_query($koneksi, "
+                    UPDATE resep
+                    SET status = 'selesai'
+                    WHERE nama_user = '$nama_user_resep'
+                ");
+            }
         }
 
         header("Location: chatkonsultasi.php?mode=resep&arsip_list=1&id_resep=" . $id_kembalikan_resep);
@@ -228,24 +276,34 @@ if ($mode == 'resep') {
 
     if ($lihat_arsip) {
         $query_resep = "
-            SELECT *
-            FROM resep
-            WHERE status = 'arsip'
-            ORDER BY created_at DESC
+            SELECT r.*
+            FROM resep r
+            INNER JOIN (
+                SELECT nama_user, MAX(id_resep) AS id_terakhir
+                FROM resep
+                WHERE status = 'arsip'
+                GROUP BY nama_user
+            ) x ON r.id_resep = x.id_terakhir
+            ORDER BY r.created_at DESC
         ";
     } else {
         $query_resep = "
-            SELECT *
-            FROM resep
-            WHERE status != 'arsip'
+            SELECT r.*
+            FROM resep r
+            INNER JOIN (
+                SELECT nama_user, MAX(id_resep) AS id_terakhir
+                FROM resep
+                WHERE status != 'arsip'
+                GROUP BY nama_user
+            ) x ON r.id_resep = x.id_terakhir
             ORDER BY 
-                CASE status
+                CASE r.status
                     WHEN 'menunggu' THEN 1
                     WHEN 'diproses' THEN 2
                     WHEN 'selesai' THEN 3
                     ELSE 4
                 END,
-                created_at DESC
+                r.created_at DESC
         ";
     }
 
@@ -268,6 +326,18 @@ if ($mode == 'resep') {
 
         if ($qResep && mysqli_num_rows($qResep) > 0) {
             $data_resep = mysqli_fetch_assoc($qResep);
+            $nama_user_resep = mysqli_real_escape_string($koneksi, $data_resep['nama_user']);
+
+            $qPesanResep = mysqli_query($koneksi, "
+                SELECT *
+                FROM resep
+                WHERE nama_user = '$nama_user_resep'
+                ORDER BY created_at ASC, id_resep ASC
+            ");
+
+            while ($row = mysqli_fetch_assoc($qPesanResep)) {
+                $pesan_resep[] = $row;
+            }
         }
     }
 }
@@ -404,20 +474,13 @@ if ($mode == 'resep') {
         }
 
         .resep-img {
-            max-width: 320px;
+            max-width: 260px;
             width: 100%;
             border-radius: 12px;
             border: 1px solid #dee2e6;
             background: #fff;
             cursor: zoom-in;
-        }
-
-        .resep-info-box {
-            background: #ffffff;
-            border: 1px solid #dee2e6;
-            border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 16px;
+            margin-top: 8px;
         }
 
         .modal-resep-body {
@@ -516,6 +579,10 @@ if ($mode == 'resep') {
                     <a class="nav-link" href="kelolauser.php" style="color: #212529;">
                         <div class="sb-nav-link-icon"><i class="fas fa-user"></i></div>
                         Kelola User
+                    </a>
+                    <a class="nav-link active" href="admin_informasiapotek.php" style="color: #212529;">
+                        <div class="sb-nav-link-icon"><i class="fas fa-info-circle"></i></div>
+                        Kelola Informasi
                     </a>
                     <a class="nav-link active" href="chatkonsultasi.php" style="color: #212529;">
                         <div class="sb-nav-link-icon"><i class="fas fa-comments"></i></div>
@@ -683,11 +750,15 @@ if ($mode == 'resep') {
                                 <div>
                                     <strong><?= htmlspecialchars($data_resep['nama_user']); ?></strong><br>
                                     <small class="text-muted">
-                                        Resep #<?= $data_resep['id_resep']; ?> • <?= $data_resep['created_at']; ?>
+                                        Tanya Resep #<?= $data_resep['id_resep']; ?> • <?= $data_resep['created_at']; ?>
                                     </small>
                                 </div>
                                 <div class="d-flex gap-2 align-items-center flex-wrap">
                                     <?= badgeStatus($data_resep['status']); ?>
+
+                                    <?php if (!$lihat_arsip && $data_resep['status'] != 'selesai') { ?>
+                                        <a href="chatkonsultasi.php?mode=resep&selesai_resep=<?= $data_resep['id_resep']; ?>" class="btn btn-secondary btn-sm">Tandai Selesai</a>
+                                    <?php } ?>
 
                                     <?php if (!$lihat_arsip && $data_resep['status'] == 'selesai') { ?>
                                         <a href="chatkonsultasi.php?mode=resep&arsip_resep=<?= $data_resep['id_resep']; ?>" class="btn btn-outline-dark btn-sm">Arsipkan</a>
@@ -700,70 +771,63 @@ if ($mode == 'resep') {
                             </div>
 
                             <div class="chat-room-body">
-                                <div class="resep-info-box">
-                                    <div class="mb-3">
-                                        <strong>Gambar Resep:</strong><br>
-                                    </div>
+                                <?php if (!empty($pesan_resep)) { ?>
+                                    <?php foreach ($pesan_resep as $r) { ?>
 
-                                    <?php if (!empty($data_resep['gambar'])) { ?>
-                                        <img 
-                                            src="uploads/<?= htmlspecialchars($data_resep['gambar']); ?>" 
-                                            alt="Resep Dokter" 
-                                            class="resep-img"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#modalResep">
-                                    <?php } else { ?>
-                                        <div class="text-muted">Gambar resep tidak tersedia.</div>
+                                        <?php if (!empty($r['keterangan']) || (!empty($r['gambar']) && empty($r['balasan']))) { ?>
+                                            <div class="bubble-user">
+                                                <strong>User</strong><br>
+
+                                                <?php if (!empty($r['keterangan'])) { ?>
+                                                    <?= nl2br(htmlspecialchars($r['keterangan'])); ?>
+                                                <?php } else { ?>
+                                                    Mengirim resep dokter.
+                                                <?php } ?>
+
+                                                <?php if (!empty($r['gambar'])) { ?>
+                                                    <div>
+                                                        <img 
+                                                            src="uploads/<?= htmlspecialchars($r['gambar']); ?>" 
+                                                            alt="Resep Dokter" 
+                                                            class="resep-img"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#modalResep"
+                                                            onclick="setModalImage('uploads/<?= htmlspecialchars($r['gambar']); ?>')">
+                                                    </div>
+                                                <?php } ?>
+
+                                                <div class="chat-time"><?= $r['created_at']; ?></div>
+                                            </div>
+                                        <?php } ?>
+
+                                        <?php if (!empty($r['balasan'])) { ?>
+                                            <div class="bubble-admin">
+                                                <strong>Apoteker</strong><br>
+                                                <?= nl2br(htmlspecialchars($r['balasan'])); ?>
+                                                <div class="chat-time"><?= $r['created_at']; ?></div>
+                                            </div>
+                                        <?php } ?>
+
                                     <?php } ?>
-                                </div>
-
-                                <div class="resep-info-box">
-                                    <strong>Keterangan User:</strong><br>
-                                    <?php
-                                    if (!empty($data_resep['keterangan'])) {
-                                        echo nl2br(htmlspecialchars($data_resep['keterangan']));
-                                    } else {
-                                        echo "<span class='text-muted'>Tidak ada keterangan tambahan.</span>";
-                                    }
-                                    ?>
-                                </div>
-
-                                <div class="resep-info-box">
-                                    <strong>Balasan Apoteker:</strong><br>
-                                    <?php
-                                    if (!empty($data_resep['balasan'])) {
-                                        echo nl2br(htmlspecialchars($data_resep['balasan']));
-                                    } else {
-                                        echo "<span class='text-muted'>Belum ada balasan.</span>";
-                                    }
-                                    ?>
-                                </div>
+                                <?php } else { ?>
+                                    <div class="text-muted">Belum ada pesan resep.</div>
+                                <?php } ?>
                             </div>
 
-                            <?php if (!$lihat_arsip) { ?>
+                            <?php if (!$lihat_arsip && $data_resep['status'] != 'selesai') { ?>
                                 <div class="chat-form">
                                     <form method="POST">
                                         <input type="hidden" name="id_resep" value="<?= $data_resep['id_resep']; ?>">
-
-                                        <div class="mb-3">
-                                            <label class="form-label">Balasan Apoteker</label>
-                                            <textarea name="balasan" class="form-control" rows="4" placeholder="Tulis balasan untuk resep ini..." required><?= !empty($data_resep['balasan']) ? htmlspecialchars($data_resep['balasan']) : ''; ?></textarea>
+                                        <div class="input-group">
+                                            <textarea name="balasan" class="form-control" rows="2" placeholder="Tulis balasan untuk user..." required></textarea>
+                                            <button type="submit" name="kirim_balasan_resep" class="btn btn-success">Kirim</button>
                                         </div>
-
-                                        <div class="mb-3">
-                                            <label class="form-label">Status</label>
-                                            <select name="status" class="form-select" required>
-                                                <option value="diproses" <?= $data_resep['status'] == 'diproses' ? 'selected' : ''; ?>>Diproses</option>
-                                                <option value="selesai" <?= $data_resep['status'] == 'selesai' ? 'selected' : ''; ?>>Selesai</option>
-                                                <option value="menunggu" <?= $data_resep['status'] == 'menunggu' ? 'selected' : ''; ?>>Menunggu</option>
-                                            </select>
-                                        </div>
-
-                                        <button type="submit" name="kirim_balasan_resep" class="btn btn-success">Simpan Balasan</button>
                                     </form>
                                 </div>
-                            <?php } else { ?>
+                            <?php } elseif ($lihat_arsip) { ?>
                                 <div class="chat-form text-muted">Data resep ini berada di arsip.</div>
+                            <?php } else { ?>
+                                <div class="chat-form text-muted">Tanya resep ini sudah selesai.</div>
                             <?php } ?>
 
                         <?php } else { ?>
@@ -789,14 +853,11 @@ if ($mode == 'resep') {
     </div>
 </div>
 
-<?php if ($mode == 'resep' && $data_resep && !empty($data_resep['gambar'])) { ?>
 <div class="modal fade" id="modalResep" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">
-            Gambar Resep - <?= htmlspecialchars($data_resep['nama_user']); ?>
-        </h5>
+        <h5 class="modal-title">Gambar Resep</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body modal-resep-body">
@@ -807,24 +868,26 @@ if ($mode == 'resep') {
         </div>
 
         <div class="zoom-wrapper">
-            <img 
-                id="gambarZoom"
-                src="uploads/<?= htmlspecialchars($data_resep['gambar']); ?>" 
-                alt="Resep Dokter"
-                class="zoom-image"
-            >
+            <img id="gambarZoom" src="" alt="Resep Dokter" class="zoom-image">
         </div>
       </div>
     </div>
   </div>
 </div>
-<?php } ?>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="js/scripts.js"></script>
 
 <script>
 let zoomLevel = 1;
+
+function setModalImage(src) {
+    const img = document.getElementById('gambarZoom');
+    if (!img) return;
+    img.src = src;
+    zoomLevel = 1;
+    img.style.transform = "scale(1)";
+}
 
 function zoomIn() {
     const img = document.getElementById('gambarZoom');
@@ -847,13 +910,6 @@ function resetZoom() {
     if (!img) return;
     zoomLevel = 1;
     img.style.transform = "scale(1)";
-}
-
-const modalResep = document.getElementById('modalResep');
-if (modalResep) {
-    modalResep.addEventListener('hidden.bs.modal', function () {
-        resetZoom();
-    });
 }
 </script>
 

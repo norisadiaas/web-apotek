@@ -1,3 +1,17 @@
+<?php
+$file = 'data_informasi_apotek.json';
+
+if (!file_exists($file)) {
+    die("File data informasi apotek tidak ditemukan.");
+}
+
+$data = json_decode(file_get_contents($file), true);
+
+if ($data == null) {
+    die("File JSON rusak atau formatnya salah.");
+}
+?>
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -5,104 +19,192 @@
     <title>Informasi Apotek</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <!-- Bootstrap -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 
     <style>
-        body {
-            background-color: #f4f6f9;
+
+        body{
+            background:#f5f7fa;
+            font-family:Arial, sans-serif;
         }
 
-        .card {
-            border-radius: 12px;
+        .navbar{
+            box-shadow:0 2px 10px rgba(0,0,0,0.08);
         }
 
-        .icon-box {
-            font-size: 30px;
+        .page-title{
+            font-weight:700;
+            color:#198754;
         }
 
-        .btn-wa {
-            background-color: #28d17c;
-            color: white;
-            border: none;
+        .info-card{
+            background:#ffffff;
+            border-radius:20px;
+            padding:30px;
+            box-shadow:0 6px 20px rgba(0,0,0,0.08);
         }
 
-        .btn-wa:hover {
-            background-color: #22b96d;
+        .box-section{
+            border:2px solid #dcdcdc;
+            border-radius:15px;
+            padding:20px;
+            margin-bottom:25px;
         }
+
+        .section-title{
+            text-align:center;
+            font-weight:600;
+            margin-bottom:20px;
+            color:#198754;
+        }
+
+        .foto-apoteker{
+            width:120px;
+            height:120px;
+            object-fit:cover;
+            border-radius:12px;
+            border:3px solid #198754;
+        }
+
+        .nama-box{
+            border:1px solid #ced4da;
+            border-radius:10px;
+            padding:10px 15px;
+            font-size:20px;
+            font-weight:700;
+            color:#198754;
+            margin-bottom:15px;
+            background:#fff;
+        }
+
+        .detail-box{
+            border:1px solid #ced4da;
+            border-radius:10px;
+            padding:15px;
+            min-height:100px;
+            background:#fff;
+            color:#495057;
+            line-height:1.8;
+            text-align:justify;
+        }
+
+        .tentang-box{
+            min-height:250px;
+            padding:15px;
+            border:1px solid #ced4da;
+            border-radius:10px;
+            background:#fff;
+            color:#495057;
+            line-height:1.8;
+            text-align:justify;
+        }
+
+        .btn-wa{
+            background:#25d366;
+            color:white;
+            border:none;
+            border-radius:12px;
+            padding:14px;
+            font-size:18px;
+            font-weight:600;
+        }
+
+        .btn-wa:hover{
+            background:#1ebe5d;
+            color:white;
+        }
+
     </style>
 </head>
 
 <body>
 
-<!-- Navbar (SAMA seperti halaman lain) -->
+<!-- NAVBAR -->
 <nav class="navbar navbar-expand-lg navbar-dark bg-success">
-  <div class="container">
-    <a class="navbar-brand" href="#">Apotek Rakyat Sehat Farma</a>
-    <div class="ms-auto">
-        <a href="index.php" class="btn btn-light btn-sm">Home</a>
-        <a href="cekobat.php" class="btn btn-light btn-sm">Cek Obat</a>
-        <a href="chatbot.php" class="btn btn-light btn-sm">Sisehat</a>
+    <div class="container">
+
+        <a class="navbar-brand fw-bold" href="#">
+            <?= htmlspecialchars($data['nama_apotek']); ?>
+        </a>
+
+        <div class="ms-auto">
+            <a href="index.php" class="btn btn-light btn-sm">Home</a>
+            <a href="cekobat.php" class="btn btn-light btn-sm">Cek Obat</a>
+            <a href="chatbot.php" class="btn btn-light btn-sm">Sisehat</a>
+        </div>
+
     </div>
-  </div>
 </nav>
 
 <div class="container mt-5">
 
-    <h3 class="text-center mb-4">Informasi Apotek</h3>
-
-    <div class="row">
-
-        <!-- Alamat -->
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm p-3 text-center">
-                <div class="icon-box">📍</div>
-                <h5 class="mt-2">Alamat</h5>
-                <p>Jl. Ceger Raya No.23, RT.2/RW.2, Jurang Manggu Tim., Kec. Pd. Aren<br>Kota Tangerang Selatan, Banten 15222</p>
-            </div>
-        </div>
-
-        <!-- Jam Buka -->
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm p-3 text-center">
-                <div class="icon-box">⏰</div>
-                <h5 class="mt-2">Jam Operasional</h5>
-                <p>Senin - Minggu<br>08.00 - 22.00 WIB</p>
-            </div>
-        </div>
-
-        <!-- Kontak -->
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm p-3 text-center">
-                <div class="icon-box">📞</div>
-                <h5 class="mt-2">Kontak</h5>
-                <p>0812-0000-1111</p>
-            </div>
-        </div>
-
+    <!-- TITLE -->
+    <div class="text-center mb-4">
+        <h1 class="page-title">Informasi Apotek</h1>
     </div>
 
-    <!-- Deskripsi -->
-    <div class="card shadow-sm p-4 mt-3">
-        <h5>Tentang Kami</h5>
-        <p>
-            Apotek Rakyat Sehat Farma menyediakan berbagai macam obat dan kebutuhan kesehatan 
-            dengan harga terjangkau. Kami juga menyediakan layanan konsultasi 
-            untuk membantu Anda memilih obat yang sesuai dengan keluhan Anda.
-        </p>
+    <div class="info-card">
 
-        <a href="https://wa.me/6289522844309?text=Halo%20saya%20ingin%20bertanya%20tentang%20obat" 
-           class="btn btn-wa mt-2">
-           Hubungi via WhatsApp
-        </a>
+        <!-- BOX INFORMASI APOTEKER -->
+        <div class="box-section">
+
+            <div class="section-title">
+                Informasi Apoteker
+            </div>
+
+            <div class="row align-items-start">
+
+                <!-- FOTO -->
+                <div class="col-md-3 text-center mb-4 mb-md-0">
+
+                    <img src="../img/<?= htmlspecialchars($data['foto_apoteker']); ?>"
+                         class="foto-apoteker">
+
+
+                </div>
+
+                <!-- DATA -->
+                <div class="col-md-9">
+
+                    <div class="nama-box">
+                        <?= htmlspecialchars($data['nama_apoteker']); ?>
+                    </div>
+
+                    <!-- DESKRIPSI APOTEKER -->
+                    <div class="detail-box">
+                        <?= nl2br(htmlspecialchars($data['deskripsi_apoteker'])); ?>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- BOX TENTANG APOTEK -->
+        <div class="box-section">
+
+            <div class="mb-3 fw-semibold text-success">
+                Tentang Apotek
+            </div>
+
+            <!-- DESKRIPSI APOTEK -->
+            <div class="tentang-box mb-4">
+                <?= nl2br(htmlspecialchars($data['deskripsi'])); ?>
+            </div>
+
+            <a href="https://wa.me/<?= htmlspecialchars($data['whatsapp']); ?>?text=Halo%20saya%20ingin%20bertanya%20tentang%20obat"
+               class="btn btn-wa w-100">
+
+                Chat Whatsapp
+
+            </a>
+
+        </div>
+
     </div>
 
 </div>
-
-<!-- Footer -->
-<footer class="bg-success text-white text-center mt-5 p-3">
-    <p>&copy; 2026 Apotek Rakyat Sehat Farma</p>
-</footer>
 
 </body>
 </html>
